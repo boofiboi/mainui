@@ -290,7 +290,7 @@ int UI_DrawString( HFont font, int x, int y, int w, int h,
 	if( flags & ETF_SHADOW )
 	{
 		shadowModulate = PackAlpha( uiColorBlack, UnpackAlpha( color ));
-		shadowOffset = Q_max( 1, uiStatic.scaleX * 3 );
+		shadowOffset = Q_max( 1, (int)( uiStatic.scaleX + 0.5f ) );
 	}
 
 	modulate = color;
@@ -442,6 +442,30 @@ int UI_DrawString( HFont font, int x, int y, int w, int h,
 			xx = x + (w - pixelWide) / 2.0f;
 		}
 
+		if( flags & ETF_SHADOW )
+		{
+			int sxx = xx;
+			l = line;
+			state.Reset();
+			while( *l )
+			{
+				if( IsColorString( l ))
+				{
+					l += 2;
+					continue;
+				}
+
+				ch = *l++;
+				ch &= 255;
+
+				ch = state.Decode((uint8_t)ch );
+				if( !ch )
+					continue;
+
+				sxx += g_FontMgr->DrawCharacter( font, ch, Point( sxx + shadowOffset, yy + shadowOffset ), charH, shadowModulate, flags & ETF_ADDITIVE );
+			}
+		}
+
 		// draw it
 		l = line;
 		state.Reset();
@@ -471,9 +495,6 @@ int UI_DrawString( HFont font, int x, int y, int w, int h,
 			ch = state.Decode((uint8_t)ch );
 			if( !ch )
 				continue;
-
-			if( flags & ETF_SHADOW )
-				g_FontMgr->DrawCharacter( font, ch, Point( xx + shadowOffset, yy + shadowOffset ), charH, shadowModulate, flags & ETF_ADDITIVE );
 
 #ifdef DEBUG_WHITESPACE
 			if( ch == ' ' )

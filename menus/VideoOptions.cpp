@@ -74,6 +74,31 @@ static const char *pVintageNames[] =
 	L( "720p" ),
 };
 
+static const char *pFrameGenNames2x[] =
+{
+	L( "Off" ),
+	L( "On" ),
+};
+
+static const char *pFrameGenNames3x[] =
+{
+	L( "Off" ),
+	L( "On" ),
+	"3x",
+};
+
+static const char *pFrameGenNames4x[] =
+{
+	L( "Off" ),
+	L( "On" ),
+	"3x",
+	"4x",
+};
+
+static CStringArrayModel frameGenModel2x( pFrameGenNames2x, V_ARRAYSIZE( pFrameGenNames2x ) );
+static CStringArrayModel frameGenModel3x( pFrameGenNames3x, V_ARRAYSIZE( pFrameGenNames3x ) );
+static CStringArrayModel frameGenModel4x( pFrameGenNames4x, V_ARRAYSIZE( pFrameGenNames4x ) );
+
 static const char *pDenoiserNames[] =
 {
 	"ReBLUR",
@@ -112,7 +137,7 @@ public:
 	CMenuCheckBox indirect2Bounces;
 	CMenuCheckBox waterWarp;
 	CMenuCheckBox hdModels;
-	CMenuCheckBox fsr3FrameGen;
+	CMenuSpinControl frameGen;
 	CMenuSpinControl upscaleMethod;
 	CMenuSpinControl upscaleQuality;
 	CMenuSpinControl vintage;
@@ -144,7 +169,7 @@ void CMenuVidOptions::_Init( void )
 
 	bool dlss_init_ok = (int)EngFuncs::GetCvarFloat( "_rt_dlss_available" ) != 0;
 	upscaleMethod.SetNameAndStatus( "Upscaler", L( "Upscaling technique (AMD FSR or NVIDIA DLSS)" ) );
-	upscaleMethod.SetRect( 260, 265, 230, 32 );
+	upscaleMethod.SetRect( 260, 240, 270, 32 );
 	upscaleMethod.SetCharSize( QM_SMALLFONT );
 	upscaleMethod.Setup( dlss_init_ok ? &upscaleMethodModelAll : &upscaleMethodModelNoDlss );
 	upscaleMethod.LinkCvar( "rt_upscale_method", CMenuEditable::CVAR_VALUE );
@@ -182,7 +207,7 @@ void CMenuVidOptions::_Init( void )
 
 	static CStringArrayModel upscaleQualityModel( pUpscaleQualityNames, V_ARRAYSIZE( pUpscaleQualityNames ) );
 	upscaleQuality.SetNameAndStatus( "Upscale Quality", L( "Upscaling quality preset" ) );
-	upscaleQuality.SetRect( 600, 265, 230, 32 );
+	upscaleQuality.SetRect( 600, 240, 270, 32 );
 	upscaleQuality.SetCharSize( QM_SMALLFONT );
 	upscaleQuality.Setup( &upscaleQualityModel );
 	upscaleQuality.LinkCvar( "rt_upscale_quality", CMenuEditable::CVAR_VALUE );
@@ -215,7 +240,7 @@ void CMenuVidOptions::_Init( void )
 	};
 
 	denoiser.SetNameAndStatus( "Denoiser", L( "NRD denoiser algorithm (ReBLUR or RELAX)" ) );
-	denoiser.SetRect( 940, 265, 230, 32 );
+	denoiser.SetRect( 940, 240, 270, 32 );
 	denoiser.SetCharSize( QM_SMALLFONT );
 	denoiser.Setup( &denoiserModel );
 	denoiser.LinkCvar( "rt_denoiser", CMenuEditable::CVAR_VALUE );
@@ -223,7 +248,7 @@ void CMenuVidOptions::_Init( void )
 
 	static CStringArrayModel vintageModel( pVintageNames, V_ARRAYSIZE( pVintageNames ) );
 	vintage.SetNameAndStatus( "Vintage", L( "Pixelated vintage rendering filter" ) );
-	vintage.SetRect( 260, 315, 230, 32 );
+	vintage.SetRect( 260, 325, 270, 32 );
 	vintage.SetCharSize( QM_SMALLFONT );
 	vintage.Setup( &vintageModel );
 	vintage.LinkCvar( "rt_ef_vintage", CMenuEditable::CVAR_VALUE );
@@ -251,44 +276,88 @@ void CMenuVidOptions::_Init( void )
 		s_inCvarWrite = false;
 	};
 
-	fsr3FrameGen.SetNameAndStatus( L( "Frame Gen" ), L( "Frame generation is best used when FPS>60, utilizing it with any less FPS will result in massive amounts of frame delay" ) );
-	fsr3FrameGen.SetCoord( 600, 315 );
+	frameGen.SetNameAndStatus( L( "Frame Gen" ), L( "Frame generation is best used when FPS>60, utilizing it with any less FPS will result in massive amounts of frame delay" ) );
+	frameGen.SetRect( 600, 325, 270, 32 );
+	frameGen.SetCharSize( QM_SMALLFONT );
+	frameGen.Setup( &frameGenModel2x );
+	frameGen.LinkCvar( "rt_framegen", CMenuEditable::CVAR_VALUE );
+	frameGen.bUpdateImmediately = true;
+	frameGen.onCvarWrite = []( CMenuBaseItem* pSelf, void* pExtra ) {
+		if( s_inCvarWrite ) return;
+		s_inCvarWrite = true;
+		float raw = static_cast< CMenuEditable* >( pSelf )->CvarValue();
+		int val = ( raw >= 0.5f ) ? ( ( raw >= 100.0f ) ? 100 : int( raw + 0.5f ) ) : 0;
+		int maxFg = 1;
+		if( pSelf->Parent() )
+		{
+			CMenuVidOptions* parent = static_cast< CMenuVidOptions* >( pSelf->Parent() );
+			int method = int( parent->upscaleMethod.CvarValue() );
+			if( method == 2 )
+			{
+				if( int( EngFuncs::GetCvarFloat( "_rt_dlss_framegen_available" ) ) != 0 )
+				{
+					maxFg = int( EngFuncs::GetCvarFloat( "_rt_dlss_framegen_max" ) );
+					if( maxFg < 1 ) maxFg = 1;
+					if( maxFg > 3 ) maxFg = 3;
+				}
+				else
+				{
+					maxFg = 0;
+				}
+			}
+			else
+			{
+				maxFg = ( int( EngFuncs::GetCvarFloat( "_rt_framegen_available" ) ) != 0 ) ? 1 : 0;
+			}
+		}
+		if( val > maxFg )
+		{
+			val = maxFg;
+		}
+		if( val < 0 )
+		{
+			val = 0;
+		}
+		static_cast< CMenuSpinControl* >( pSelf )->SetCurrentValue( float( val ) );
+		EngFuncs::CvarSetValue( "rt_framegen", float( val ) );
+		s_inCvarWrite = false;
+	};
 
 	vsync.SetNameAndStatus( L( "VSync" ), L( "Enable vertical synchronization" ) );
-	vsync.SetCoord( 260, 375 );
+	vsync.SetCoord( 260, 390 );
 
 	nearestTextureFiltering.SetNameAndStatus( L( "Pixelated textures" ), L( "Disable texture filtering for pixelated retro texture look" ) );
-	nearestTextureFiltering.SetCoord( 260, 415 );
+	nearestTextureFiltering.SetCoord( 260, 430 );
 
 	volumetric.SetNameAndStatus( L( "Volumetrics" ), L( "Enable ray-traced volumetric lighting and fog" ) );
-	volumetric.SetCoord( 260, 455 );
+	volumetric.SetCoord( 260, 470 );
 
 	dirt.SetNameAndStatus( L( "Lens dirt" ), L( "Lens dirt effect on bright light sources" ) );
-	dirt.SetCoord( 260, 495 );
+	dirt.SetCoord( 260, 510 );
 
 	hudscale.SetNameAndStatus( L( "Auto scale HUD" ), L( "Automatically scale HUD to match screen resolution" ) );
-	hudscale.SetCoord( 260, 535 );
+	hudscale.SetCoord( 260, 550 );
 
 	muzzleFlash.SetNameAndStatus( L( "Muzzle flash" ), L( "Ray-traced dynamic light for weapon muzzle flashes" ) );
-	muzzleFlash.SetCoord( 600, 375 );
+	muzzleFlash.SetCoord( 600, 390 );
 
 	noServerVis.SetNameAndStatus( L( "No server cull" ), L( "Disable server-side PVS culling so entire map geometry is ray-traced" ) );
-	noServerVis.SetCoord( 600, 415 );
+	noServerVis.SetCoord( 600, 430 );
 
 	bloom.SetNameAndStatus( L( "Bloom" ), L( "Bloom post-processing on glowing and bright surfaces" ) );
-	bloom.SetCoord( 600, 455 );
+	bloom.SetCoord( 600, 470 );
 
 	detailtex.SetNameAndStatus( L( "Detail textures" ), L( "Enable high-frequency detail textures overlay" ) );
-	detailtex.SetCoord( 600, 495 );
+	detailtex.SetCoord( 600, 510 );
 
 	indirect2Bounces.SetNameAndStatus( L( "2nd indirect bounce" ), L( "Calculate second bounce of indirect ray-traced lighting" ) );
-	indirect2Bounces.SetCoord( 600, 535 );
+	indirect2Bounces.SetCoord( 600, 550 );
 
 	waterWarp.SetNameAndStatus( L( "Underwater warp" ), L( "Screen distortion effect when submerged underwater" ) );
-	waterWarp.SetCoord( 600, 575 );
+	waterWarp.SetCoord( 600, 590 );
 
 	hdModels.SetNameAndStatus( L( "HD models" ), L( "Enable High Definition models from _hd content folder (requires reload/restart)" ) );
-	hdModels.SetCoord( 600, 615 );
+	hdModels.SetCoord( 600, 630 );
 
 	msgBox.SetMessage( L( "^1WARNING: This is an experimental option and turning it on might break mods!^7\n\nReload the game or reconnect to the server to apply the settings."));
 	msgBox.onNegative.pExtra = &hudscale;
@@ -338,7 +407,7 @@ void CMenuVidOptions::_Init( void )
 #endif
 	AddItem( upscaleMethod );
 	AddItem( upscaleQuality );
-	AddItem( fsr3FrameGen );
+	AddItem( frameGen );
 	AddItem( vintage );
 	AddItem( vsync );
 	AddItem( muzzleFlash );
@@ -381,32 +450,61 @@ void CMenuVidOptions::_Init( void )
 	indirect2Bounces.bUpdateImmediately = true;
 	waterWarp.LinkCvar( "rt_ef_water" );
 	waterWarp.bUpdateImmediately = true;
-	fsr3FrameGen.LinkCvar( "rt_framegen" );
-	fsr3FrameGen.bUpdateImmediately = true;
 }
 
 void CMenuVidOptions::Draw( void )
 {
 	CMenuFramework::Draw();
 
-	UI_DrawRectangleExt( 260 * uiStatic.scaleX, 358 * uiStatic.scaleY, 950 * uiStatic.scaleX, 2 * uiStatic.scaleY, uiColorHelp, 1, QM_TOP | QM_BOTTOM );
+	UI_DrawRectangleExt( 260 * uiStatic.scaleX, 374 * uiStatic.scaleY, 950 * uiStatic.scaleX, 2 * uiStatic.scaleY, uiColorHelp, 1, QM_TOP | QM_BOTTOM );
 }
 
 void CMenuVidOptions::UpdateFrameGenStatus( void )
 {
 	bool gl_active = !strnicmp( EngFuncs::GetCvarString( "r_refdll_loaded" ), "gl", 2 );
 	int method = (int)upscaleMethod.CvarValue();
-	bool fg_available = false;
+	int maxFg = 0;
 	if( method == 2 )
 	{
-		fg_available = (int)EngFuncs::GetCvarFloat( "_rt_dlss_framegen_available" ) != 0;
+		if( (int)EngFuncs::GetCvarFloat( "_rt_dlss_framegen_available" ) != 0 )
+		{
+			maxFg = (int)EngFuncs::GetCvarFloat( "_rt_dlss_framegen_max" );
+			if( maxFg < 1 ) maxFg = 1;
+			if( maxFg > 3 ) maxFg = 3;
+		}
 	}
 	else
 	{
-		fg_available = (int)EngFuncs::GetCvarFloat( "_rt_framegen_available" ) != 0;
+		maxFg = ( (int)EngFuncs::GetCvarFloat( "_rt_framegen_available" ) != 0 ) ? 1 : 0;
 	}
-	fsr3FrameGen.SetGrayed( !gl_active || !fg_available );
-	fsr3FrameGen.SetInactive( !gl_active || !fg_available );
+
+	if( maxFg >= 3 )
+	{
+		frameGen.Setup( &frameGenModel4x );
+	}
+	else if( maxFg == 2 )
+	{
+		frameGen.Setup( &frameGenModel3x );
+	}
+	else
+	{
+		frameGen.Setup( &frameGenModel2x );
+	}
+
+	float raw = EngFuncs::GetCvarFloat( "rt_framegen" );
+	int cur = ( raw >= 0.5f ) ? ( ( raw >= 100.0f ) ? 100 : int( raw + 0.5f ) ) : 0;
+	if( maxFg > 0 && cur > maxFg )
+	{
+		cur = maxFg;
+		EngFuncs::CvarSetValue( "rt_framegen", float( cur ) );
+	}
+	else if( maxFg == 0 )
+	{
+		cur = 0;
+	}
+	frameGen.SetCurrentValue( float( cur ) );
+	frameGen.SetGrayed( !gl_active || maxFg <= 0 );
+	frameGen.SetInactive( !gl_active || maxFg <= 0 );
 }
 
 void CMenuVidOptions::Reload()
