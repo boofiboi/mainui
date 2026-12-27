@@ -133,6 +133,7 @@ public:
 	CMenuCheckBox noServerVis;
 	CMenuCheckBox volumetric;
 	CMenuCheckBox bloom;
+	CMenuSlider bloomIntensity;
 	CMenuCheckBox dirt;
 	CMenuCheckBox indirect2Bounces;
 	CMenuCheckBox waterWarp;
@@ -347,6 +348,10 @@ void CMenuVidOptions::_Init( void )
 	bloom.SetNameAndStatus( L( "Bloom" ), L( "Bloom post-processing on glowing and bright surfaces" ) );
 	bloom.SetCoord( 600, 470 );
 
+	bloomIntensity.SetNameAndStatus( L( "Bloom intensity" ), L( "Strength of the bloom post-processing effect" ) );
+	bloomIntensity.Setup( 0.05f, 0.4f, 0.01f );
+	bloomIntensity.SetCoord( 940, 420 );
+
 	detailtex.SetNameAndStatus( L( "Detail textures" ), L( "Enable high-frequency detail textures overlay" ) );
 	detailtex.SetCoord( 600, 510 );
 
@@ -415,6 +420,7 @@ void CMenuVidOptions::_Init( void )
 	AddItem( noServerVis );
 	AddItem( volumetric );
 	AddItem( bloom );
+	AddItem( bloomIntensity );
 	AddItem( dirt );
 	AddItem( detailtex );
 	AddItem( indirect2Bounces );
@@ -444,6 +450,8 @@ void CMenuVidOptions::_Init( void )
 	volumetric.bUpdateImmediately = true;
 	bloom.LinkCvar( "rt_bloom" );
 	bloom.bUpdateImmediately = true;
+	bloomIntensity.LinkCvar( "rt_bloom_intensity" );
+	bloomIntensity.onChanged = CMenuEditable::WriteCvarCb;
 	dirt.LinkCvar( "rt_bloom_dirt_enable" );
 	dirt.bUpdateImmediately = true;
 	indirect2Bounces.LinkCvar( "rt_indir2bounces" );
@@ -550,6 +558,8 @@ void CMenuVidOptions::Reload()
 	volumetric.SetInactive( !rt_active );
 	bloom.SetGrayed( !rt_active );
 	bloom.SetInactive( !rt_active );
+	bloomIntensity.SetGrayed( !rt_active || !(int)EngFuncs::GetCvarFloat( "rt_bloom" ));
+	bloomIntensity.SetInactive( !rt_active );
 	dirt.SetGrayed( !rt_active || !(int)EngFuncs::GetCvarFloat( "rt_bloom" ));
 	dirt.SetInactive( !rt_active );
 	indirect2Bounces.SetGrayed( !rt_active );
