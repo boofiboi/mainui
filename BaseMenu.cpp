@@ -26,6 +26,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "Utils.h"
 #include "Btns.h"
 #include "YesNoMessageBox.h"
+#include "ProgressBar.h"
 #include "BackgroundBitmap.h"
 #include "FontManager.h"
 #include "cursor_type.h"
@@ -1174,8 +1175,121 @@ void UI_OpenUpdatePage( bool engine, bool preferstore )
 		EngFuncs::ShellExecute( updateUrl, NULL, true );
 }
 
+class CMenuUpdateDialog : public CMenuBaseWindow
+{
+public:
+	typedef CMenuBaseWindow BaseClass;
+	CMenuUpdateDialog() : CMenuBaseWindow( "CMenuUpdateDialog" )
+	{
+		bAllowDrag = false;
+	}
+
+	void _Init() override
+	{
+		iFlags |= QMF_DIALOG;
+
+		dlgMessage.iFlags = QMF_INACTIVE | QMF_DROPSHADOW;
+		dlgMessage.SetCharSize( QM_DEFAULTFONT );
+		dlgMessage.colorBase = uiPromptTextColor;
+		dlgMessage.eTextAlignment = QM_CENTER;
+
+		progressBar.LinkCvar( "rt_update_progress", 0.0f, 1.0f );
+
+		btnUpdate.SetNameAndStatus( L( "Update" ), NULL );
+		btnUpdate.iFlags = QMF_DROPSHADOW | QMF_NOTIFY;
+		btnUpdate.eTextAlignment = QM_CENTER;
+		SET_EVENT( btnUpdate.onReleased, EngFuncs::ClientCmd( FALSE, "rt_update_apply\n" ) );
+
+		btnSkip.SetNameAndStatus( L( "Skip" ), NULL );
+		btnSkip.iFlags = QMF_DROPSHADOW | QMF_NOTIFY;
+		btnSkip.eTextAlignment = QM_CENTER;
+		SET_EVENT( btnSkip.onReleased, ((CMenuUpdateDialog *)pSelf->Parent())->OnSkip() );
+
+		btnCancel.SetNameAndStatus( L( "Cancel" ), NULL );
+		btnCancel.iFlags = QMF_DROPSHADOW | QMF_NOTIFY;
+		btnCancel.eTextAlignment = QM_CENTER;
+		SET_EVENT( btnCancel.onReleased, ((CMenuUpdateDialog *)pSelf->Parent())->OnCancel() );
+
+		AddItem( dlgMessage );
+		AddItem( progressBar );
+		AddItem( btnUpdate );
+		AddItem( btnSkip );
+		AddItem( btnCancel );
+	}
+
+	void _VidInit() override
+	{
+		SetRect( DLG_X + 192, 256, 640, 256 );
+		dlgMessage.SetRect( 24, 36, 592, 92 );
+		progressBar.SetRect( 64, 136, 512, 24 );
+		btnUpdate.SetRect( 64, 184, 144, 40 );
+		btnSkip.SetRect( 248, 184, 144, 40 );
+		btnCancel.SetRect( 432, 184, 144, 40 );
+	}
+
+	void Draw() override
+	{
+		int state = (int)EngFuncs::GetCvarFloat( "rt_update_state" );
+		const char *msg = EngFuncs::GetCvarString( "rt_update_message" );
+
+		dlgMessage.szName = ( msg && msg[0] ) ? msg : "";
+		progressBar.SetVisibility( state == 4 || state == 5 );
+		btnUpdate.SetVisibility( state == 3 );
+		btnSkip.SetVisibility( state == 3 );
+		btnCancel.SetVisibility( state != 5 );
+
+		if( state == 2 || state == 6 || state == 0 )
+			btnCancel.szName = L( "Close" );
+		else if( state == 3 )
+			btnCancel.szName = L( "Later" );
+		else
+			btnCancel.szName = L( "Cancel" );
+
+		UI_FillRect( m_scPos, m_scSize, uiPromptBgColor );
+		BaseClass::Draw();
+	}
+
+	bool KeyDown( int key ) override
+	{
+		if( UI::Key::IsEscape( key ))
+		{
+			OnCancel();
+			return true;
+		}
+		return BaseClass::KeyDown( key );
+	}
+
+	void OnSkip()
+	{
+		EngFuncs::ClientCmd( FALSE, "rt_update_skip_current\n" );
+		Hide();
+	}
+
+	void OnCancel()
+	{
+		int state = (int)EngFuncs::GetCvarFloat( "rt_update_state" );
+		if( state == 4 )
+			EngFuncs::ClientCmd( FALSE, "rt_update_cancel\n" );
+		if( state != 5 )
+			Hide();
+	}
+
+	CMenuAction dlgMessage;
+	CMenuProgressBar progressBar;
+	CMenuAction btnUpdate;
+	CMenuAction btnSkip;
+	CMenuAction btnCancel;
+};
+
 void UI_UpdateDialog( int preferStore )
 {
+	if( EngFuncs::GetCvarString( "rt_update_state" ) != NULL && EngFuncs::GetCvarString( "rt_update_state" )[0] != '\0' )
+	{
+		static CMenuUpdateDialog updateDlg;
+		updateDlg.Show();
+		return;
+	}
+
 	static CMenuYesNoMessageBox msgBox;
 	static bool ignore = false;
 	static bool staticPreferStore;
@@ -1208,6 +1322,138 @@ static void UI_UpdateDialog_f( void )
 }
 
 ADD_COMMAND( menu_updatedialog, UI_UpdateDialog_f );
+
+class CMenuTexPackDialog : public CMenuBaseWindow
+{
+public:
+	typedef CMenuBaseWindow BaseClass;
+	CMenuTexPackDialog() : CMenuBaseWindow( "CMenuTexPackDialog" )
+	{
+		bAllowDrag = false;
+	}
+
+	void _Init() override
+	{
+		iFlags |= QMF_DIALOG;
+
+		dlgMessage.iFlags = QMF_INACTIVE | QMF_DROPSHADOW;
+		dlgMessage.SetCharSize( QM_DEFAULTFONT );
+		dlgMessage.colorBase = uiPromptTextColor;
+		dlgMessage.eTextAlignment = QM_CENTER;
+
+		progressBar.LinkCvar( "rt_texpack_progress", 0.0f, 1.0f );
+
+		btnPrimary.SetNameAndStatus( L( "Download" ), NULL );
+		btnPrimary.iFlags = QMF_DROPSHADOW | QMF_NOTIFY;
+		btnPrimary.eTextAlignment = QM_CENTER;
+		SET_EVENT( btnPrimary.onReleased, ((CMenuTexPackDialog *)pSelf->Parent())->OnPrimary() );
+
+		btnSecondary.SetNameAndStatus( L( "Cancel" ), NULL );
+		btnSecondary.iFlags = QMF_DROPSHADOW | QMF_NOTIFY;
+		btnSecondary.eTextAlignment = QM_CENTER;
+		SET_EVENT( btnSecondary.onReleased, ((CMenuTexPackDialog *)pSelf->Parent())->OnSecondary() );
+
+		AddItem( dlgMessage );
+		AddItem( progressBar );
+		AddItem( btnPrimary );
+		AddItem( btnSecondary );
+	}
+
+	void _VidInit() override
+	{
+		SetRect( DLG_X + 192, 240, 640, 280 );
+		dlgMessage.SetRect( 24, 28, 592, 112 );
+		progressBar.SetRect( 64, 152, 512, 24 );
+		btnPrimary.SetRect( 96, 204, 192, 40 );
+		btnSecondary.SetRect( 352, 204, 192, 40 );
+	}
+
+	void Draw() override
+	{
+		int state = (int)EngFuncs::GetCvarFloat( "rt_texpack_state" );
+		const char *msg = EngFuncs::GetCvarString( "rt_texpack_message" );
+
+		dlgMessage.szName = ( msg && msg[0] ) ? msg : "";
+		progressBar.SetVisibility( state == 2 || state == 3 );
+
+		if( state == 1 )
+		{
+			btnPrimary.SetVisibility( true );
+			btnPrimary.szName = L( "Download" );
+			btnSecondary.SetVisibility( true );
+			btnSecondary.szName = L( "Cancel" );
+		}
+		else if( state == 2 || state == 3 )
+		{
+			btnPrimary.SetVisibility( false );
+			btnSecondary.SetVisibility( true );
+			btnSecondary.szName = L( "Cancel" );
+		}
+		else if( state == 4 )
+		{
+			btnPrimary.SetVisibility( true );
+			btnPrimary.szName = L( "Restart Now" );
+			btnSecondary.SetVisibility( true );
+			btnSecondary.szName = L( "Later" );
+		}
+		else if( state == 5 )
+		{
+			btnPrimary.SetVisibility( true );
+			btnPrimary.szName = L( "Retry" );
+			btnSecondary.SetVisibility( true );
+			btnSecondary.szName = L( "Close" );
+		}
+		else
+		{
+			btnPrimary.SetVisibility( false );
+			btnSecondary.SetVisibility( true );
+			btnSecondary.szName = L( "Close" );
+		}
+
+		UI_FillRect( m_scPos, m_scSize, uiPromptBgColor );
+		BaseClass::Draw();
+	}
+
+	bool KeyDown( int key ) override
+	{
+		if( UI::Key::IsEscape( key ))
+		{
+			OnSecondary();
+			return true;
+		}
+		return BaseClass::KeyDown( key );
+	}
+
+	void OnPrimary()
+	{
+		int state = (int)EngFuncs::GetCvarFloat( "rt_texpack_state" );
+		if( state == 1 || state == 5 )
+			EngFuncs::ClientCmd( FALSE, "rt_texpack_download\n" );
+		else if( state == 4 )
+			EngFuncs::ClientCmd( FALSE, "rt_texpack_restart\n" );
+	}
+
+	void OnSecondary()
+	{
+		int state = (int)EngFuncs::GetCvarFloat( "rt_texpack_state" );
+		if( state == 1 || state == 2 || state == 3 )
+			EngFuncs::ClientCmd( FALSE, "rt_texpack_cancel\n" );
+		Hide();
+	}
+
+	CMenuAction dlgMessage;
+	CMenuProgressBar progressBar;
+	CMenuAction btnPrimary;
+	CMenuAction btnSecondary;
+};
+
+static void UI_TexPackDialog_f( void )
+{
+	static CMenuTexPackDialog texPackDlg;
+	texPackDlg.Show();
+}
+
+ADD_COMMAND( menu_texpackdialog, UI_TexPackDialog_f );
 
 /*
 =================

@@ -138,6 +138,7 @@ public:
 	CMenuCheckBox indirect2Bounces;
 	CMenuCheckBox waterWarp;
 	CMenuCheckBox hdModels;
+	CMenuCheckBox upscaledTextures;
 	CMenuSpinControl frameGen;
 	CMenuSpinControl upscaleMethod;
 	CMenuSpinControl upscaleQuality;
@@ -339,6 +340,15 @@ void CMenuVidOptions::_Init( void )
 	hudscale.SetNameAndStatus( L( "Auto scale HUD" ), L( "Automatically scale HUD to match screen resolution" ) );
 	hudscale.SetCoord( 260, 550 );
 
+	upscaledTextures.SetNameAndStatus( L( "Upscaled textures" ), L( "Download and enable Half-Life: ReSrced upscaled textures (requires restart)" ) );
+	upscaledTextures.SetCoord( 260, 590 );
+	SET_EVENT_MULTI( upscaledTextures.onChanged,
+	{
+		CMenuCheckBox *cb = (CMenuCheckBox *)pSelf;
+		cb->bChecked = ( EngFuncs::GetCvarFloat( "rt_upscaled_textures" ) != 0.0f && EngFuncs::GetCvarFloat( "rt_texpack_installed" ) != 0.0f );
+		EngFuncs::ClientCmd( FALSE, "rt_texpack_toggle\n" );
+	});
+
 	muzzleFlash.SetNameAndStatus( L( "Muzzle flash" ), L( "Ray-traced dynamic light for weapon muzzle flashes" ) );
 	muzzleFlash.SetCoord( 600, 390 );
 
@@ -426,6 +436,7 @@ void CMenuVidOptions::_Init( void )
 	AddItem( indirect2Bounces );
 	AddItem( waterWarp );
 	AddItem( hudscale );
+	AddItem( upscaledTextures );
 	AddItem( hdModels );
 	AddItem( denoiser );
 
@@ -462,6 +473,8 @@ void CMenuVidOptions::_Init( void )
 
 void CMenuVidOptions::Draw( void )
 {
+	upscaledTextures.bChecked = ( EngFuncs::GetCvarFloat( "rt_upscaled_textures" ) != 0.0f && EngFuncs::GetCvarFloat( "rt_texpack_installed" ) != 0.0f );
+
 	CMenuFramework::Draw();
 
 	UI_DrawRectangleExt( 260 * uiStatic.scaleX, 374 * uiStatic.scaleY, 950 * uiStatic.scaleX, 2 * uiStatic.scaleY, uiColorHelp, 1, QM_TOP | QM_BOTTOM );
@@ -568,6 +581,11 @@ void CMenuVidOptions::Reload()
 	waterWarp.SetInactive( !rt_active );
 	denoiser.SetGrayed( !rt_active );
 	denoiser.SetInactive( !rt_active );
+	const char *texpack_state = EngFuncs::GetCvarString( "rt_texpack_state" );
+	bool texpack_ok = rt_active && texpack_state != NULL && texpack_state[0] != '\0';
+	upscaledTextures.SetGrayed( !texpack_ok );
+	upscaledTextures.SetInactive( !texpack_ok );
+	upscaledTextures.bChecked = ( EngFuncs::GetCvarFloat( "rt_upscaled_textures" ) != 0.0f && EngFuncs::GetCvarFloat( "rt_texpack_installed" ) != 0.0f );
 
 	CMenuFramework::Reload();
 	UpdateFrameGenStatus();

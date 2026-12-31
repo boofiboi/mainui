@@ -50,7 +50,7 @@ void CMenuOptions::_Init( void )
 	banner.SetPicture( ART_BANNER );
 
 	msgBox.SetMessage( L( "Check the Internet for updates?" ) );
-	SET_EVENT( msgBox.onPositive, UI_OpenUpdatePage( false, true ) );
+	SET_EVENT( msgBox.onPositive, EngFuncs::ClientCmd( FALSE, "rt_update_check_now\n" ) );
 
 	msgBox.Link( this );
 
