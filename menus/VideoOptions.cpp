@@ -346,7 +346,7 @@ void CMenuVidOptions::_Init( void )
 	{
 		CMenuCheckBox *cb = (CMenuCheckBox *)pSelf;
 		cb->bChecked = ( EngFuncs::GetCvarFloat( "rt_upscaled_textures" ) != 0.0f && EngFuncs::GetCvarFloat( "rt_texpack_installed" ) != 0.0f );
-		EngFuncs::ClientCmd( FALSE, "rt_texpack_toggle\n" );
+		EngFuncs::ClientCmd( false, "rt_texpack_toggle\n" );
 	});
 
 	muzzleFlash.SetNameAndStatus( L( "Muzzle flash" ), L( "Ray-traced dynamic light for weapon muzzle flashes" ) );

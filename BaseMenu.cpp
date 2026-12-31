@@ -1198,7 +1198,7 @@ public:
 		btnUpdate.SetNameAndStatus( L( "Update" ), NULL );
 		btnUpdate.iFlags = QMF_DROPSHADOW | QMF_NOTIFY;
 		btnUpdate.eTextAlignment = QM_CENTER;
-		SET_EVENT( btnUpdate.onReleased, EngFuncs::ClientCmd( FALSE, "rt_update_apply\n" ) );
+		SET_EVENT( btnUpdate.onReleased, EngFuncs::ClientCmd( false, "rt_update_apply\n" ) );
 
 		btnSkip.SetNameAndStatus( L( "Skip" ), NULL );
 		btnSkip.iFlags = QMF_DROPSHADOW | QMF_NOTIFY;
@@ -1261,7 +1261,7 @@ public:
 
 	void OnSkip()
 	{
-		EngFuncs::ClientCmd( FALSE, "rt_update_skip_current\n" );
+		EngFuncs::ClientCmd( false, "rt_update_skip_current\n" );
 		Hide();
 	}
 
@@ -1269,7 +1269,7 @@ public:
 	{
 		int state = (int)EngFuncs::GetCvarFloat( "rt_update_state" );
 		if( state == 4 )
-			EngFuncs::ClientCmd( FALSE, "rt_update_cancel\n" );
+			EngFuncs::ClientCmd( false, "rt_update_cancel\n" );
 		if( state != 5 )
 			Hide();
 	}
@@ -1428,16 +1428,16 @@ public:
 	{
 		int state = (int)EngFuncs::GetCvarFloat( "rt_texpack_state" );
 		if( state == 1 || state == 5 )
-			EngFuncs::ClientCmd( FALSE, "rt_texpack_download\n" );
+			EngFuncs::ClientCmd( false, "rt_texpack_download\n" );
 		else if( state == 4 )
-			EngFuncs::ClientCmd( FALSE, "rt_texpack_restart\n" );
+			EngFuncs::ClientCmd( false, "rt_texpack_restart\n" );
 	}
 
 	void OnSecondary()
 	{
 		int state = (int)EngFuncs::GetCvarFloat( "rt_texpack_state" );
 		if( state == 1 || state == 2 || state == 3 )
-			EngFuncs::ClientCmd( FALSE, "rt_texpack_cancel\n" );
+			EngFuncs::ClientCmd( false, "rt_texpack_cancel\n" );
 		Hide();
 	}
 
